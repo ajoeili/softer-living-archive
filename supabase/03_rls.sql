@@ -22,3 +22,4 @@ create policy "staff can delete staff rows" on staff
        for delete
        to authenticated
        using ((select is_staff()));
+
