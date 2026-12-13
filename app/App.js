@@ -1,7 +1,7 @@
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { supabase } from './src/lib/supabase';
+import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
     const [session, setSession] = useState(null);
@@ -47,12 +47,7 @@ export default function App() {
         );
     }
 
-    return (
-        <View style={styles.container}>
-            <Text>Signed in as: {session.user.id}</Text>
-            <StatusBar style="auto" />
-        </View>
-    );
+    return <AppNavigator />;
 }
 
 const styles = StyleSheet.create({
