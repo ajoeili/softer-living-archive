@@ -1,60 +1,60 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { supabase } from './src/lib/supabase';
-import AppNavigator from './src/navigation/AppNavigator';
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { supabase } from "./src/lib/supabase";
+import AppNavigator from "./src/navigation/AppNavigator";
 
 export default function App() {
-    const [session, setSession] = useState(null);
-    const [error, setError] = useState(null);
+  const [session, setSession] = useState(null);
+  const [error, setError] = useState(null);
 
-    useEffect(() => {
+  useEffect(() => {
     async function startSession() {
-    // 1. Er brugeren allerede logget ind?
-    const { data } = await supabase.auth.getSession();
-    if (data.session) {
+      // 1. Er brugeren allerede logget ind?
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
         setSession(data.session);
         return;
-    }
+      }
 
-    // 2. Hvis ikke: log ind anonymt
-    const { data: signInData, error: signInError } =
+      // 2. Hvis ikke: log ind anonymt
+      const { data: signInData, error: signInError } =
         await supabase.auth.signInAnonymously();
 
-    if (signInError) {
+      if (signInError) {
         setError(signInError.message);
         return;
-    }
+      }
 
-    setSession(signInData.session);
+      setSession(signInData.session);
     }
 
     startSession();
-    }, []);
+  }, []);
 
-    if (error) {
-        return (
-            <View style={styles.container}>
-                <Text>Something went wrong: {error}</Text>
-            </View>
-        );
-    }
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <Text>Something went wrong: {error}</Text>
+      </View>
+    );
+  }
 
-    if (!session) {
-        return (
-            <View style={styles.container}>
-                <ActivityIndicator size="large" />
-            </View>
-        );
-    }
+  if (!session) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
-    return <AppNavigator />;
+  return <AppNavigator />;
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
+  container: {
+    flex: 1,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });
