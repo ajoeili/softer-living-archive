@@ -146,8 +146,8 @@ export default function AddPhotoScreen({ route, navigation }) {
               Please confirm that no one can be recognised in this photo, or
               that everyone in it has said yes to sharing it.
               {"\n\n"}
-              The photo will be visible to SOFTER community members who have answered
-              a survey. You can delete it at any time.
+              The photo will be visible to SOFTER community members who have
+              answered a survey. You can delete it at any time.
             </Text>
             <Button title="I confirm" onPress={uploadPhoto} />
             <Button title="Cancel" onPress={() => setShowConsent(false)} />
