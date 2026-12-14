@@ -110,7 +110,7 @@ export default function SurveyScreen({ route, navigation }) {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { paddingBottom: insets.bottom + 16 }]}
+      style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={100}
     >
@@ -172,7 +172,7 @@ export default function SurveyScreen({ route, navigation }) {
       </ScrollView>
 
       {/* Navigation */}
-      <View style={styles.buttons}>
+      <View style={[styles.buttons, { paddingBottom: insets.bottom + 8 }]}>
         <View style={styles.button}>
           {currentIndex > 0 && <Button title="Back" onPress={goBack} />}
         </View>
