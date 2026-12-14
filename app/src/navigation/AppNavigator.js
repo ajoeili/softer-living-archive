@@ -6,6 +6,7 @@ import ScanScreen from "../screens/ScanScreen";
 import SurveyScreen from "../screens/SurveyScreen";
 import ArchiveScreen from "../screens/ArchiveScreen";
 import ThanksScreen from "../screens/ThanksScreen";
+import AddPhotoScreen from "../screens/AddPhotoScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -33,6 +34,11 @@ export default function AppNavigator() {
           name="Thanks"
           component={ThanksScreen}
           options={{ title: "Thank you", headerBackVisible: false }}
+        />
+        <Stack.Screen
+          name="AddPhoto"
+          component={AddPhotoScreen}
+          options={{ title: "Add a photo" }}
         />
       </Stack.Navigator>
     </NavigationContainer>

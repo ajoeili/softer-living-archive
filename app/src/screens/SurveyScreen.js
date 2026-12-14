@@ -160,7 +160,7 @@ export default function SurveyScreen({ route, navigation }) {
         if (completeError) throw completeError;
       }
 
-      navigation.replace("Thanks", { eventName });
+      navigation.replace("Thanks", { eventId, eventName });
     } catch (error) {
       console.log("Submit failed", error);
       Alert.alert(
