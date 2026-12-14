@@ -152,7 +152,16 @@ export default function SurveyScreen({ route, navigation }) {
                 <Pressable
                   key={value}
                   style={[styles.option, isSelected && styles.optionSelected]}
-                  onPress={() => updateAnswer({ rating: value })}
+                  onPress={() => {
+                   updateAnswer({ rating: value });
+                   if (!isLast) {
+                    const indexAtTap = currentIndex;
+                    setTimeout(() => {
+                        setCurrentIndex((index) => (index === indexAtTap ? index + 1 : index));
+                    }, 300);
+                  }
+                }}
+
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
                 >
