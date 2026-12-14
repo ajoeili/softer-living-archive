@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  Alert,
 } from "react-native";
 import { supabase } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,6 +35,7 @@ export default function SurveyScreen({ route, navigation }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const insets = useSafeAreaInsets();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     navigation.setOptions({ title: eventName });
@@ -100,12 +102,77 @@ export default function SurveyScreen({ route, navigation }) {
     setCurrentIndex(currentIndex - 1);
   }
 
-  function handleSubmit() {
-    console.log("Event", eventId, "answers", answers);
+  async function getOrCreateResponse() {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session.user.id;
+
+    // 1. Do I already have a response for this event?
+    const { data: existing, error: readError } = await supabase
+      .from("responses")
+      .select("id, completed")
+      .eq("event_id", eventId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (existing) return existing;
+
+    // 2. If not, create it
+    const { data: created, error: insertError } = await supabase
+      .from("responses")
+      .insert({ event_id: eventId })
+      .select("id, completed")
+      .single();
+    if (insertError) throw insertError;
+    return created;
+  }
+
+  async function handleSubmit() {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
+    try {
+      const response = await getOrCreateResponse();
+
+      if (!response.completed) {
+        // 3. Add all answers in one call
+        const rows = Object.entries(answers)
+          .map(([questionId, a]) => ({
+            response_id: response.id,
+            question_id: Number(questionId),
+            rating: a.rating ?? null,
+            comment: a.comment?.trim() || null,
+          }))
+          .filter((row) => row.rating !== null || row.comment !== null);
+
+        const { error: answersError } = await supabase
+          .from("answers")
+          .upsert(rows, {
+            onConflict: "response_id,question_id",
+            ignoreDuplicates: true,
+          });
+        if (answersError) throw answersError;
+
+        // 4. Mark the response as complete
+        const { error: completeError } = await supabase
+          .from("responses")
+          .update({ completed: true })
+          .eq("id", response.id);
+        if (completeError) throw completeError;
+      }
+
+      navigation.replace("Thanks", { eventName });
+    } catch (error) {
+      console.log("Submit failed", error);
+      Alert.alert(
+        "Couldn't send your answers",
+        "Your answers are still here. Check your connection and tap Submit again.",
+      );
+      setIsSubmitting(false);
+    }
   }
 
   let nextTitle = "Next";
-  if (isLast) nextTitle = "Submit";
+  if (isLast) nextTitle = isSubmitting ? "Sending.." : "Submit";
   else if (!hasAnswer) nextTitle = "Skip";
 
   return (
@@ -153,15 +220,16 @@ export default function SurveyScreen({ route, navigation }) {
                   key={value}
                   style={[styles.option, isSelected && styles.optionSelected]}
                   onPress={() => {
-                   updateAnswer({ rating: value });
-                   if (!isLast) {
-                    const indexAtTap = currentIndex;
-                    setTimeout(() => {
-                        setCurrentIndex((index) => (index === indexAtTap ? index + 1 : index));
-                    }, 300);
-                  }
-                }}
-
+                    updateAnswer({ rating: value });
+                    if (!isLast) {
+                      const indexAtTap = currentIndex;
+                      setTimeout(() => {
+                        setCurrentIndex((index) =>
+                          index === indexAtTap ? index + 1 : index,
+                        );
+                      }, 300);
+                    }
+                  }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
                 >
@@ -186,7 +254,11 @@ export default function SurveyScreen({ route, navigation }) {
           {currentIndex > 0 && <Button title="Back" onPress={goBack} />}
         </View>
         <View style={styles.button}>
-          <Button title={nextTitle} onPress={goNext} disabled={!canContinue} />
+          <Button
+            title={nextTitle}
+            onPress={goNext}
+            disabled={!canContinue || isSubmitting}
+          />
         </View>
       </View>
     </KeyboardAvoidingView>
