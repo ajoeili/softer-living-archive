@@ -201,6 +201,12 @@ export default function SurveyScreen({ route, navigation }) {
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        {currentIndex === 0 && (
+          <Text style={styles.privacy}>
+            Your answers are anonymous. We never ask for your name, and SOFTER
+            staff only see results as totals and comments, never who said what.
+          </Text>
+        )}
         <Text style={styles.category}>{question.category}</Text>
         <Text style={styles.question}>{question.question_text}</Text>
 
@@ -275,6 +281,13 @@ const styles = StyleSheet.create({
     padding: 24,
     justifyContent: "center",
     alignItems: "center",
+  },
+  privacy: {
+    fontSize: 14,
+    color: "#444",
+    backgroundColor: "#f2f2f2",
+    padding: 12,
+    borderRadius: 8,
   },
   body: { fontSize: 16, textAlign: "center" },
   progressText: { fontSize: 14, color: "#666", marginBottom: 6 },

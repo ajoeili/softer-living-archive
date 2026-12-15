@@ -31,7 +31,7 @@ export default function HomeScreen({ navigation }) {
         .eq("completed", true),
     ]);
 
-    const answeredIds = (responseResult.data ?? []).map((r) => r.event_id);
+    const answeredIds = (responsesResult.data ?? []).map((r) => r.event_id);
 
     const list = (checkInsResult.data ?? []).map((checkIn) => {
       const event = checkIn.events;

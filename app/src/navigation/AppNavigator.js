@@ -11,6 +11,8 @@ import StaffLoginScreen from "../screens/StaffLoginScreen";
 import StaffHomeScreen from "../screens/StaffHomeScreen";
 import CreateEventScreen from "../screens/CreateEventScreen";
 import StaffEventScreen from "../screens/StaffEventScreen";
+import StaffSignUpScreen from "../screens/StaffSignUpScreen";
+import StaffMembersScreen from "../screens/StaffMembersScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -63,6 +65,16 @@ export default function AppNavigator() {
           name="StaffEvent"
           component={StaffEventScreen}
           options={{ title: "Event" }}
+        />
+        <Stack.Screen
+          name="StaffSignUp"
+          component={StaffSignUpScreen}
+          options={{ title: "Apply for access" }}
+        />
+        <Stack.Screen
+          name="StaffMembers"
+          component={StaffMembersScreen}
+          options={{ title: "Staff members" }}
         />
       </Stack.Navigator>
     </NavigationContainer>

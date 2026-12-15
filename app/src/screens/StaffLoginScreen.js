@@ -79,6 +79,10 @@ export default function StaffLoginScreen({ navigation }) {
       ) : (
         <Button title="Log in" onPress={logIn} disabled={!email || !password} />
       )}
+      <Button
+        title="No account? Apply for staff access"
+        onPress={() => navigation.navigate("StaffSignUp")}
+      />
     </KeyboardAvoidingView>
   );
 }

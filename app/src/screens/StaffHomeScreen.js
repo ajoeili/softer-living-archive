@@ -31,6 +31,10 @@ export default function StaffHomeScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <Button
+        title="Staff members"
+        onPress={() => navigation.navigate("StaffMembers")}
+      />
+      <Button
         title="Create event"
         onPress={() => navigation.navigate("CreateEvent")}
       />
