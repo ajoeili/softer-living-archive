@@ -4,24 +4,35 @@ import {
   ActivityIndicator,
   Alert,
   Button,
-  StyleSheet,
-  Text,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
+  Text,
   TextInput,
   View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
+
+// Lock that updates instantly (unlike state), so the scanner can't trigger several checks at once
+let isLocked = false;
 
 export default function ScanScreen({ navigation }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [isChecking, setIsChecking] = useState(false);
   const [manualCode, setManualCode] = useState("");
 
+  // Unlock again after a short pause, so the same QR code isn't scanned again right away
+  function finishChecking() {
+    setTimeout(() => {
+      isLocked = false;
+      setIsChecking(false);
+    }, 1500);
+  }
+
   async function handleCode(code) {
-    // The scanner fires many times per second, so ignore new scans while one is being checked
-    if (isChecking) return;
+    if (isLocked) return;
+    isLocked = true;
     setIsChecking(true);
 
     const { data, error } = await supabase.rpc("check_in", { p_code: code });
@@ -30,14 +41,14 @@ export default function ScanScreen({ navigation }) {
       Alert.alert(
         "No connection",
         "Check your internet connection and try again.",
-        [{ text: "OK", onPress: () => setIsChecking(false) }],
+        [{ text: "OK", onPress: finishChecking }],
       );
       return;
     }
 
     if (data.length === 0) {
       Alert.alert("Unknown code", "We couldn't find an event with that code.", [
-        { text: "OK", onPress: () => setIsChecking(false) },
+        { text: "OK", onPress: finishChecking },
       ]);
       return;
     }
@@ -46,6 +57,7 @@ export default function ScanScreen({ navigation }) {
 
     // The event is closed for feedback
     if (new Date(event.closes_at) < new Date()) {
+      isLocked = false;
       Alert.alert(
         "This event is closed",
         "Feedback closes 72 hours after an event. You can still find it under My events.",
@@ -64,6 +76,7 @@ export default function ScanScreen({ navigation }) {
       .eq("completed", true);
 
     if (count > 0) {
+      isLocked = false;
       Alert.alert(
         "You've already answered",
         "Thanks for your feedback! You can find this event under My events.",
@@ -72,6 +85,7 @@ export default function ScanScreen({ navigation }) {
       return;
     }
 
+    isLocked = false;
     navigation.replace("Survey", { eventId: event.id, eventName: event.name });
   }
 
@@ -118,6 +132,7 @@ export default function ScanScreen({ navigation }) {
           value={manualCode}
           onChangeText={setManualCode}
           placeholder="e.g. K7P2QX"
+          accessibilityLabel="Event code"
           autoCapitalize="characters"
           autoCorrect={false}
           returnKeyType="go"

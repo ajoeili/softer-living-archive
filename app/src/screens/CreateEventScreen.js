@@ -95,6 +95,7 @@ export default function CreateEventScreen({ navigation }) {
           value={name}
           onChangeText={setName}
           placeholder="e.g. Intro to soldering"
+          accessibilityLabel="Event name"
         />
 
         <Text style={styles.label}>Description (optional)</Text>
@@ -102,6 +103,7 @@ export default function CreateEventScreen({ navigation }) {
           style={[styles.input, styles.multiline]}
           value={description}
           onChangeText={setDescription}
+          accessibilityLabel="Description, optional"
           multiline
         />
 

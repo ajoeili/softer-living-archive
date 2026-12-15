@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  Alert,
   View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
@@ -15,10 +16,17 @@ export default function StaffHomeScreen({ navigation }) {
 
   async function loadEvents() {
     // Staff can read all events (RLS)
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("events")
       .select("id, name, event_date, code, closes_at")
       .order("event_date", { ascending: false });
+    if (error) {
+      Alert.alert(
+        "Couldn't load events",
+        "Check your internet connection and try again.",
+      );
+      return;
+    }
     setEvents(data ?? []);
   }
 
@@ -27,6 +35,16 @@ export default function StaffHomeScreen({ navigation }) {
       loadEvents();
     }, []),
   );
+
+  async function logOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      Alert.alert(
+        "Couldn't log out",
+        "Check your internet connection and try again.",
+      );
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -47,6 +65,7 @@ export default function StaffHomeScreen({ navigation }) {
         renderItem={({ item }) => (
           <Pressable
             style={styles.card}
+            accessibilityRole="button"
             onPress={() =>
               navigation.navigate("StaffEvent", { eventId: item.id })
             }
@@ -65,7 +84,7 @@ export default function StaffHomeScreen({ navigation }) {
         )}
       />
 
-      <Button title="Log out" onPress={() => supabase.auth.signOut()} />
+      <Button title="Log out" onPress={logOut} />
     </View>
   );
 }

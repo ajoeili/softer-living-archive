@@ -25,9 +25,12 @@ export default function StaffLoginScreen({ navigation }) {
       password,
     });
     if (error) {
+      const wrongPassword = error.code === "invalid_credentials";
       Alert.alert(
         "Couldn't log in",
-        "Check your email and password and try again.",
+        wrongPassword
+          ? "Check your email and password and try again."
+          : "Check your internet connection and try again.",
       );
       setIsLoggingIn(false);
       return;
@@ -61,6 +64,7 @@ export default function StaffLoginScreen({ navigation }) {
         value={email}
         onChangeText={setEmail}
         placeholder="Email"
+        accessibilityLabel="Email"
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
@@ -70,6 +74,7 @@ export default function StaffLoginScreen({ navigation }) {
         value={password}
         onChangeText={setPassword}
         placeholder="Password"
+        accessibilityLabel="Password"
         secureTextEntry
         autoComplete="password"
       />

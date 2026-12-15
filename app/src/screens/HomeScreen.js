@@ -13,6 +13,7 @@ import { supabase } from "../lib/supabase";
 export default function HomeScreen({ navigation }) {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   async function loadEvents() {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -30,6 +31,13 @@ export default function HomeScreen({ navigation }) {
         .eq("user_id", userId)
         .eq("completed", true),
     ]);
+
+    if (checkInsResult.error || responsesResult.error) {
+      setLoadError(true);
+      setIsLoading(false);
+      return;
+    }
+    setLoadError(false);
 
     const answeredIds = (responsesResult.data ?? []).map((r) => r.event_id);
 
@@ -62,6 +70,8 @@ export default function HomeScreen({ navigation }) {
       <Pressable
         style={styles.card}
         disabled={!canAnswer}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canAnswer }}
         onPress={() =>
           navigation.navigate("Survey", {
             eventId: item.id,
@@ -98,7 +108,14 @@ export default function HomeScreen({ navigation }) {
         renderItem={renderEvent}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          !isLoading && (
+          isLoading ? null : loadError ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.empty}>
+                We couldn't load your events. Check your connection.
+              </Text>
+              <Button title="Try again" onPress={loadEvents} />
+            </View>
+          ) : (
             <Text style={styles.empty}>
               You haven't checked in to any events yet. Scan the QR code at your
               next SOFTER event to get started!
@@ -117,4 +134,5 @@ const styles = StyleSheet.create({
   eventName: { fontSize: 18, fontWeight: "600" },
   status: { marginTop: 4, fontWeight: "500" },
   empty: { textAlign: "center", color: "#666", marginTop: 32 },
+  errorBox: { gap: 12, alignItems: "center", marginTop: 32 },
 });

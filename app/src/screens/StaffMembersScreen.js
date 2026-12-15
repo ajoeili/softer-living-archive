@@ -66,10 +66,15 @@ export default function StaffMembersScreen() {
         <View key={member.user_id} style={styles.card}>
           <Text style={styles.email}>{member.email}</Text>
           <View style={styles.row}>
-            <Button title="Approve" onPress={() => approve(member)} />
+            <Button
+              title="Approve"
+              accessibilityLabel={`Approve ${member.email}`}
+              onPress={() => approve(member)}
+            />
             <Button
               title="Decline"
               color="#d00"
+              accessibilityLabel={`Decline ${member.email}`}
               onPress={() => remove(member, "Decline application?")}
             />
           </View>
@@ -87,6 +92,7 @@ export default function StaffMembersScreen() {
             <Button
               title="Remove"
               color="#d00"
+              accessibilityLabel={`Remove ${member.email}`}
               onPress={() => remove(member, "Remove staff member?")}
             />
           )}

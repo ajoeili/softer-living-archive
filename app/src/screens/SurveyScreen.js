@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   Button,
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +12,6 @@ import {
   Text,
   TextInput,
   View,
-  Alert,
 } from "react-native";
 import { supabase } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +37,7 @@ export default function SurveyScreen({ route, navigation }) {
   const [loadError, setLoadError] = useState(null);
   const insets = useSafeAreaInsets();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isScreenReaderOn, setIsScreenReaderOn] = useState(false);
 
   useEffect(() => {
     navigation.setOptions({ title: eventName });
@@ -56,6 +58,15 @@ export default function SurveyScreen({ route, navigation }) {
       setIsLoading(false);
     }
     loadQuestions();
+  }, []);
+  // Turn off auto-advance for screen reader users, so the screen doesn't change unexpectedly
+  useEffect(() => {
+    AccessibilityInfo.isScreenReaderEnabled().then(setIsScreenReaderOn);
+    const subscription = AccessibilityInfo.addEventListener(
+      "screenReaderChanged",
+      setIsScreenReaderOn,
+    );
+    return () => subscription.remove();
   }, []);
 
   if (isLoading) {
@@ -179,7 +190,7 @@ export default function SurveyScreen({ route, navigation }) {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={100}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
     >
       {/* Progress */}
       <Text style={styles.progressText}>
@@ -195,10 +206,7 @@ export default function SurveyScreen({ route, navigation }) {
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.container,
-          { paddingBottom: insets.bottom + 24 },
-        ]}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         {currentIndex === 0 && (
@@ -216,6 +224,7 @@ export default function SurveyScreen({ route, navigation }) {
             value={answer.comment ?? ""}
             onChangeText={(text) => updateAnswer({ comment: text })}
             placeholder="Optional - write as much or as little as you like"
+            accessibilityLabel={question.question_text}
             multiline
             maxLength={2000}
           />
@@ -230,7 +239,7 @@ export default function SurveyScreen({ route, navigation }) {
                   style={[styles.option, isSelected && styles.optionSelected]}
                   onPress={() => {
                     updateAnswer({ rating: value });
-                    if (!isLast) {
+                    if (!isLast && !isScreenReaderOn) {
                       const indexAtTap = currentIndex;
                       setTimeout(() => {
                         setCurrentIndex((index) =>

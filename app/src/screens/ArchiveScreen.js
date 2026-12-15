@@ -2,16 +2,16 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Button,
   FlatList,
   Image,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  Alert,
   Modal,
   Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
 
@@ -20,10 +20,11 @@ export default function ArchiveScreen({ navigation }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
   const [groups, setGroups] = useState([]);
-  const { width } = useWindowDimensions();
-  const thumbnailSize = (width - 16 * 2 - 4 * 2) / 3;
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [isStaff, setIsStaff] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const { width } = useWindowDimensions();
+  const thumbnailSize = (width - 16 * 2 - 4 * 2) / 3;
 
   async function loadArchive() {
     // 1. Has this user unlocked the archive?
@@ -34,6 +35,14 @@ export default function ArchiveScreen({ navigation }) {
         .eq("completed", true),
       supabase.rpc("is_staff"),
     ]);
+
+    if (responsesResult.error || staffResult.error) {
+      setLoadError(true);
+      setIsLoading(false);
+      return;
+    }
+    setLoadError(false);
+
     const unlocked =
       (responsesResult.count ?? 0) > 0 || staffResult.data === true;
     setHasAccess(unlocked);
@@ -45,7 +54,13 @@ export default function ArchiveScreen({ navigation }) {
     }
 
     // 2. Get the photos with their event name
-    const { data: photos } = await supabase.rpc("archive_photos");
+    const { data: photos, error: photosError } =
+      await supabase.rpc("archive_photos");
+    if (photosError) {
+      setLoadError(true);
+      setIsLoading(false);
+      return;
+    }
 
     // 3. Get temporary URLs for the files (the bucket is private)
     const paths = (photos ?? []).map((p) => p.storage_path);
@@ -100,14 +115,20 @@ export default function ArchiveScreen({ navigation }) {
   }
 
   async function deletePhoto(photo) {
+    // 1. Delete the row first, so the archive never shows a photo without a file
     const { error: rowError } = await supabase
       .from("photos")
       .delete()
       .eq("id", photo.id);
     if (rowError) {
-      Alert.alert("Couldn't delete the photo", "Try again later.");
+      Alert.alert(
+        "Couldn't delete the photo",
+        "Check your connection and try again.",
+      );
       return;
     }
+
+    // 2. Then delete the file in Storage
     await supabase.storage.from("photos").remove([photo.storage_path]);
 
     setSelectedPhoto(null);
@@ -118,6 +139,24 @@ export default function ArchiveScreen({ navigation }) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.title}>No connection</Text>
+        <Text style={styles.body}>
+          We couldn't load the archive. Check your connection and try again.
+        </Text>
+        <Button
+          title="Try again"
+          onPress={() => {
+            setIsLoading(true);
+            loadArchive();
+          }}
+        />
       </View>
     );
   }
@@ -162,6 +201,7 @@ export default function ArchiveScreen({ navigation }) {
                 <Pressable
                   key={photo.id}
                   onPress={() => setSelectedPhoto(photo)}
+                  accessibilityRole="imagebutton"
                 >
                   <Image
                     source={{ uri: photo.url }}
@@ -232,7 +272,6 @@ const styles = StyleSheet.create({
   groupDate: { fontSize: 14, color: "#666", marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   thumbnail: { borderRadius: 6, backgroundColor: "#eee" },
-
   viewer: {
     flex: 1,
     backgroundColor: "#000",

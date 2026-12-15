@@ -65,6 +65,7 @@ export default function StaffSignUpScreen() {
         value={email}
         onChangeText={setEmail}
         placeholder="Email"
+        accessibilityLabel="Email"
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
@@ -74,6 +75,7 @@ export default function StaffSignUpScreen() {
         value={password}
         onChangeText={setPassword}
         placeholder="Password (at least 6 characters)"
+        accessibilityLabel="Password"
         secureTextEntry
         autoComplete="new-password"
       />

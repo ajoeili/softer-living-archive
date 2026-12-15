@@ -102,12 +102,17 @@ export default function AddPhotoScreen({ route, navigation }) {
 
       {photo ? (
         <>
-          <Image source={{ uri: photo.uri }} style={styles.preview} />
+          <Image
+            source={{ uri: photo.uri }}
+            style={styles.preview}
+            accessibilityLabel="Your chosen photo"
+          />
           <TextInput
             style={styles.input}
             value={caption}
             onChangeText={setCaption}
             placeholder="Add a caption (optional)"
+            accessibilityLabel="Caption, optional"
             maxLength={200}
           />
           {isUploading ? (

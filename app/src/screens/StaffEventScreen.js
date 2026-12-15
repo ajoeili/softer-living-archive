@@ -40,14 +40,19 @@ export default function StaffEventScreen({ route, navigation }) {
   const [event, setEvent] = useState(null);
   const [showFullscreen, setShowFullscreen] = useState(false);
   const [results, setResults] = useState(null);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     async function loadEvent() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("events")
         .select("*")
         .eq("id", eventId)
         .single();
+      if (error) {
+        setLoadError(true);
+        return;
+      }
       setEvent(data);
       navigation.setOptions({ title: data?.name ?? "Event" });
     }
@@ -128,6 +133,17 @@ export default function StaffEventScreen({ route, navigation }) {
     };
   }, [eventId]);
 
+  if (loadError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.body}>
+          We couldn't load this event. Check your connection and go back to try
+          again.
+        </Text>
+      </View>
+    );
+  }
+
   if (!event) {
     return (
       <View style={styles.center}>
@@ -153,7 +169,11 @@ export default function StaffEventScreen({ route, navigation }) {
           : "Closed for answers"}
       </Text>
 
-      <View style={styles.qrBox}>
+      <View
+        style={styles.qrBox}
+        accessible
+        accessibilityLabel={`QR code for ${event.name}. Code ${event.code.split("").join(" ")}`}
+      >
         <QRCode value={event.code} size={width * 0.6} />
         <Text style={styles.code}>{event.code}</Text>
       </View>
