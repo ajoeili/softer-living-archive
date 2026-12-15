@@ -9,6 +9,9 @@ import {
   Text,
   View,
   useWindowDimensions,
+  Alert,
+  Modal,
+  Pressable,
 } from "react-native";
 import { supabase } from "../lib/supabase";
 
@@ -19,6 +22,8 @@ export default function ArchiveScreen({ navigation }) {
   const [groups, setGroups] = useState([]);
   const { width } = useWindowDimensions();
   const thumbnailSize = (width - 16 * 2 - 4 * 2) / 3;
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [isStaff, setIsStaff] = useState(false);
 
   async function loadArchive() {
     // 1. Has this user unlocked the archive?
@@ -32,6 +37,7 @@ export default function ArchiveScreen({ navigation }) {
     const unlocked =
       (responsesResult.count ?? 0) > 0 || staffResult.data === true;
     setHasAccess(unlocked);
+    setIsStaff(staffResult.data === true);
 
     if (!unlocked) {
       setIsLoading(false);
@@ -78,6 +84,36 @@ export default function ArchiveScreen({ navigation }) {
     setIsRefreshing(false);
   }
 
+  function confirmDelete(photo) {
+    Alert.alert(
+      "Delete photo?",
+      "This will remove the photo from the archive for everyone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => deletePhoto(photo),
+        },
+      ],
+    );
+  }
+
+  async function deletePhoto(photo) {
+    const { error: rowError } = await supabase
+      .from("photos")
+      .delete()
+      .eq("id", photo.id);
+    if (rowError) {
+      Alert.alert("Couldn't delete the photo", "Try again later.");
+      return;
+    }
+    await supabase.storage.from("photos").remove([photo.storage_path]);
+
+    setSelectedPhoto(null);
+    loadArchive();
+  }
+
   if (isLoading) {
     return (
       <View style={styles.center}>
@@ -103,39 +139,79 @@ export default function ArchiveScreen({ navigation }) {
   }
 
   return (
-    <FlatList
-      data={groups}
-      keyExtractor={(group) => group.key}
-      contentContainerStyle={styles.list}
-      refreshing={isRefreshing}
-      onRefresh={refresh}
-      ListEmptyComponent={
-        <Text style={styles.body}>
-          No photos yet. Be the first to add one after your next event!
-        </Text>
-      }
-      renderItem={({ item: group }) => (
-        <View style={styles.group}>
-          <Text style={styles.groupTitle}>{group.name}</Text>
-          <Text style={styles.groupDate}>
-            {new Date(group.date).toLocaleDateString()}
+    <>
+      <FlatList
+        data={groups}
+        keyExtractor={(group) => group.key}
+        contentContainerStyle={styles.list}
+        refreshing={isRefreshing}
+        onRefresh={refresh}
+        ListEmptyComponent={
+          <Text style={styles.body}>
+            No photos yet. Be the first to add one after your next event!
           </Text>
-          <View style={styles.grid}>
-            {group.photos.map((photo) => (
-              <Image
-                key={photo.id}
-                source={{ uri: photo.url }}
-                style={[
-                  styles.thumbnail,
-                  { width: thumbnailSize, height: thumbnailSize },
-                ]}
-                accessibilityLabel={photo.caption ?? "Photo from the event"}
-              />
-            ))}
+        }
+        renderItem={({ item: group }) => (
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>{group.name}</Text>
+            <Text style={styles.groupDate}>
+              {new Date(group.date).toLocaleDateString()}
+            </Text>
+            <View style={styles.grid}>
+              {group.photos.map((photo) => (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => setSelectedPhoto(photo)}
+                >
+                  <Image
+                    source={{ uri: photo.url }}
+                    style={[
+                      styles.thumbnail,
+                      { width: thumbnailSize, height: thumbnailSize },
+                    ]}
+                    accessibilityLabel={photo.caption ?? "Photo from the event"}
+                  />
+                </Pressable>
+              ))}
+            </View>
           </View>
+        )}
+      />
+
+      <Modal
+        visible={selectedPhoto !== null}
+        animationType="fade"
+        onRequestClose={() => setSelectedPhoto(null)}
+      >
+        <View style={styles.viewer}>
+          {selectedPhoto && (
+            <>
+              <Image
+                source={{ uri: selectedPhoto.url }}
+                style={styles.fullImage}
+                resizeMode="contain"
+                accessibilityLabel={
+                  selectedPhoto.caption ?? "Photo from the event"
+                }
+              />
+              {selectedPhoto.caption && (
+                <Text style={styles.caption}>{selectedPhoto.caption}</Text>
+              )}
+              <View style={styles.viewerButtons}>
+                {(selectedPhoto.is_mine || isStaff) && (
+                  <Button
+                    title="Delete"
+                    color="#d00"
+                    onPress={() => confirmDelete(selectedPhoto)}
+                  />
+                )}
+                <Button title="Close" onPress={() => setSelectedPhoto(null)} />
+              </View>
+            </>
+          )}
         </View>
-      )}
-    />
+      </Modal>
+    </>
   );
 }
 
@@ -156,4 +232,19 @@ const styles = StyleSheet.create({
   groupDate: { fontSize: 14, color: "#666", marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   thumbnail: { borderRadius: 6, backgroundColor: "#eee" },
+
+  viewer: {
+    flex: 1,
+    backgroundColor: "#000",
+    justifyContent: "center",
+    padding: 16,
+    gap: 16,
+  },
+  fullImage: { width: "100%", flex: 1 },
+  caption: { color: "#fff", fontSize: 17, textAlign: "center" },
+  viewerButtons: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    paddingBottom: 32,
+  },
 });
