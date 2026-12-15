@@ -9,14 +9,14 @@ export default function App() {
 
   useEffect(() => {
     async function startSession() {
-      // 1. Er brugeren allerede logget ind?
+      // 1. Is the user already logged in?
       const { data } = await supabase.auth.getSession();
       if (data.session) {
         setSession(data.session);
         return;
       }
 
-      // 2. Hvis ikke: log ind anonymt
+      // 2. If not: log in anonymously
       const { data: signInData, error: signInError } =
         await supabase.auth.signInAnonymously();
 
@@ -29,6 +29,21 @@ export default function App() {
     }
 
     startSession();
+
+    // Keep the app in sync when someone logs in or out
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (event, newSession) => {
+        setSession(newSession);
+
+        // After a staff member logs out, become an anonymous participant again
+        if (event === "SIGNED_OUT") {
+          setTimeout(() => supabase.auth.signInAnonymously(), 0);
+        }
+      },
+    );
+
+    // Stop listening when the app closes
+    return () => listener.subscription.unsubscribe();
   }, []);
 
   if (error) {

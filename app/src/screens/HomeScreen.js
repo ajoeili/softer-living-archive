@@ -43,6 +43,11 @@ export default function HomeScreen({ navigation }) {
     }, []),
   );
 
+  async function openStaff() {
+    const { data: isStaff } = await supabase.rpc("is_staff");
+    navigation.navigate(isStaff ? "StaffHome" : "StaffLogin");
+  }
+
   function renderEvent({ item }) {
     const canAnswer = item.status === "open";
     return (
@@ -77,6 +82,7 @@ export default function HomeScreen({ navigation }) {
         title="Photo archive"
         onPress={() => navigation.navigate("Archive")}
       />
+      <Button title="Staff" onPress={openStaff} />
 
       <FlatList
         data={events}

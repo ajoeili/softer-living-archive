@@ -1,0 +1,97 @@
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Button,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { supabase } from "../lib/supabase";
+
+export default function StaffLoginScreen({ navigation }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  async function logIn() {
+    setIsLoggingIn(true);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) {
+      Alert.alert(
+        "Couldn't log in",
+        "Check your email and password and try again.",
+      );
+      setIsLoggingIn(false);
+      return;
+    }
+
+    const { data: isStaff } = await supabase.rpc("is_staff");
+    if (!isStaff) {
+      Alert.alert(
+        "No staff access",
+        "Your account hasn't been approved as staff yet.",
+      );
+      await supabase.auth.signOut();
+      return;
+    }
+    navigation.replace("StaffHome");
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={100}
+    >
+      <Text style={styles.title}>Staff login</Text>
+      <Text style={styles.body}>
+        For SOFTER staff who create events and see results.
+      </Text>
+
+      <TextInput
+        style={styles.input}
+        value={email}
+        onChangeText={setEmail}
+        placeholder="Email"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <TextInput
+        style={styles.input}
+        value={password}
+        onChangeText={setPassword}
+        placeholder="Password"
+        secureTextEntry
+        autoComplete="password"
+      />
+
+      {isLoggingIn ? (
+        <ActivityIndicator size="large" />
+      ) : (
+        <Button title="Log in" onPress={logIn} disabled={!email || !password} />
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 24, gap: 16, justifyContent: "center" },
+  title: { fontSize: 26, fontWeight: "700" },
+  body: { fontSize: 16, color: "#444" },
+  input: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
+});
