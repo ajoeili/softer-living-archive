@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { supabase } from "../lib/supabase";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // No 0/O or 1/I, so the code is easy to read and type
 const CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -38,6 +39,7 @@ export default function CreateEventScreen({ navigation }) {
   const [eventDate, setEventDate] = useState(new Date());
   const [showPicker, setShowPicker] = useState(false); // only used on Android
   const [isSaving, setIsSaving] = useState(false);
+  const insets = useSafeAreaInsets();
 
   async function createEvent() {
     setIsSaving(true);
@@ -77,11 +79,14 @@ export default function CreateEventScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={100}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
     >
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.label}>Event name</Text>

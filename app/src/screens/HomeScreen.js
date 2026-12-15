@@ -15,12 +15,20 @@ export default function HomeScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(true);
 
   async function loadEvents() {
-    const [checkInsResult, responseResult] = await Promise.all([
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session.user.id;
+
+    const [checkInsResult, responsesResult] = await Promise.all([
       supabase
         .from("check_ins")
         .select("checked_in_at, events(id, name, event_date, closes_at)")
+        .eq("user_id", userId)
         .order("checked_in_at", { ascending: false }),
-      supabase.from("responses").select("event_id").eq("completed", true),
+      supabase
+        .from("responses")
+        .select("event_id")
+        .eq("user_id", userId)
+        .eq("completed", true),
     ]);
 
     const answeredIds = (responseResult.data ?? []).map((r) => r.event_id);
