@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
+import { File } from "expo-file-system";
 
 export default function AddPhotoScreen({ route, navigation }) {
   const { eventId } = route.params;
@@ -56,9 +57,8 @@ export default function AddPhotoScreen({ route, navigation }) {
         const userId = sessionData.session.user.id;
         path = `${eventId}/${userId}/${Date.now()}.jpg`;
 
-        const fileData = await fetch(photo.uri).then((res) =>
-          res.arrayBuffer(),
-        );
+        // Read the image from the phone (works the same on iOS and Android)
+        const fileData = await new File(photo.uri).arrayBuffer();
         const { error: uploadError } = await supabase.storage
           .from("photos")
           .upload(path, fileData, {

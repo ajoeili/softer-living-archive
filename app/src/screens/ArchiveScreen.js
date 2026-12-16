@@ -20,11 +20,15 @@ export default function ArchiveScreen({ navigation }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
   const [groups, setGroups] = useState([]);
-  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [selectedIndex, setSelectedIndex] = useState(null); // which photo is open full screen
   const [isStaff, setIsStaff] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const { width } = useWindowDimensions();
   const thumbnailSize = (width - 16 * 2 - 4 * 2) / 3;
+
+  // All photos from all events in one list, so you can swipe through them
+  const allPhotos = groups.flatMap((group) => group.photos);
+  const currentPhoto = selectedIndex !== null ? allPhotos[selectedIndex] : null;
 
   async function loadArchive() {
     // 1. Has this user unlocked the archive?
@@ -99,6 +103,10 @@ export default function ArchiveScreen({ navigation }) {
     setIsRefreshing(false);
   }
 
+  function openPhoto(photo) {
+    setSelectedIndex(allPhotos.findIndex((p) => p.id === photo.id));
+  }
+
   function confirmDelete(photo) {
     Alert.alert(
       "Delete photo?",
@@ -131,7 +139,7 @@ export default function ArchiveScreen({ navigation }) {
     // 2. Then delete the file in Storage
     await supabase.storage.from("photos").remove([photo.storage_path]);
 
-    setSelectedPhoto(null);
+    setSelectedIndex(null);
     loadArchive();
   }
 
@@ -200,7 +208,7 @@ export default function ArchiveScreen({ navigation }) {
               {group.photos.map((photo) => (
                 <Pressable
                   key={photo.id}
-                  onPress={() => setSelectedPhoto(photo)}
+                  onPress={() => openPhoto(photo)}
                   accessibilityRole="imagebutton"
                 >
                   <Image
@@ -219,33 +227,66 @@ export default function ArchiveScreen({ navigation }) {
       />
 
       <Modal
-        visible={selectedPhoto !== null}
+        visible={selectedIndex !== null}
         animationType="fade"
-        onRequestClose={() => setSelectedPhoto(null)}
+        onRequestClose={() => setSelectedIndex(null)}
       >
         <View style={styles.viewer}>
-          {selectedPhoto && (
+          {currentPhoto && (
             <>
-              <Image
-                source={{ uri: selectedPhoto.url }}
-                style={styles.fullImage}
-                resizeMode="contain"
-                accessibilityLabel={
-                  selectedPhoto.caption ?? "Photo from the event"
+              {/* Swipe left and right between all photos */}
+              <FlatList
+                data={allPhotos}
+                keyExtractor={(photo) => photo.id}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                initialScrollIndex={selectedIndex}
+                getItemLayout={(data, index) => ({
+                  length: width,
+                  offset: width * index,
+                  index,
+                })}
+                onMomentumScrollEnd={(e) =>
+                  setSelectedIndex(
+                    Math.round(e.nativeEvent.contentOffset.x / width),
+                  )
                 }
-              />
-              {selectedPhoto.caption && (
-                <Text style={styles.caption}>{selectedPhoto.caption}</Text>
-              )}
-              <View style={styles.viewerButtons}>
-                {(selectedPhoto.is_mine || isStaff) && (
-                  <Button
-                    title="Delete"
-                    color="#d00"
-                    onPress={() => confirmDelete(selectedPhoto)}
-                  />
+                renderItem={({ item: photo }) => (
+                  <View style={[styles.slide, { width }]}>
+                    <Image
+                      source={{ uri: photo.url }}
+                      style={styles.fullImage}
+                      resizeMode="contain"
+                      accessibilityLabel={
+                        photo.caption ?? "Photo from the event"
+                      }
+                    />
+                  </View>
                 )}
-                <Button title="Close" onPress={() => setSelectedPhoto(null)} />
+              />
+
+              <View style={styles.viewerInfo}>
+                <Text style={styles.counter}>
+                  {selectedIndex + 1} / {allPhotos.length} ·{" "}
+                  {currentPhoto.event_name}
+                </Text>
+                {currentPhoto.caption && (
+                  <Text style={styles.caption}>{currentPhoto.caption}</Text>
+                )}
+                <View style={styles.viewerButtons}>
+                  {(currentPhoto.is_mine || isStaff) && (
+                    <Button
+                      title="Delete"
+                      color="#d00"
+                      onPress={() => confirmDelete(currentPhoto)}
+                    />
+                  )}
+                  <Button
+                    title="Close"
+                    onPress={() => setSelectedIndex(null)}
+                  />
+                </View>
               </View>
             </>
           )}
@@ -272,14 +313,11 @@ const styles = StyleSheet.create({
   groupDate: { fontSize: 14, color: "#666", marginBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   thumbnail: { borderRadius: 6, backgroundColor: "#eee" },
-  viewer: {
-    flex: 1,
-    backgroundColor: "#000",
-    justifyContent: "center",
-    padding: 16,
-    gap: 16,
-  },
+  viewer: { flex: 1, backgroundColor: "#000", paddingTop: 48 },
+  slide: { flex: 1, justifyContent: "center", padding: 16 },
   fullImage: { width: "100%", flex: 1 },
+  viewerInfo: { padding: 16, gap: 12 },
+  counter: { color: "#aaa", fontSize: 14, textAlign: "center" },
   caption: { color: "#fff", fontSize: 17, textAlign: "center" },
   viewerButtons: {
     flexDirection: "row",
