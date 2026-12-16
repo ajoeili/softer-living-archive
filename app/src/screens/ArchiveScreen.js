@@ -1,3 +1,6 @@
+// Photo archive: photos from all SOFTER events, grouped by event.
+// Unlocked by answering a survey (the "exchange" of the living archive). Staff always have access.
+
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
@@ -23,6 +26,9 @@ export default function ArchiveScreen({ navigation }) {
   const [selectedIndex, setSelectedIndex] = useState(null); // which photo is open full screen
   const [isStaff, setIsStaff] = useState(false);
   const [loadError, setLoadError] = useState(false);
+
+  // Responsive grid: three photos per row on any screen width
+  // (screen width minus the list's padding and the two gaps between photos)
   const { width } = useWindowDimensions();
   const thumbnailSize = (width - 16 * 2 - 4 * 2) / 3;
 
@@ -31,7 +37,8 @@ export default function ArchiveScreen({ navigation }) {
   const currentPhoto = selectedIndex !== null ? allPhotos[selectedIndex] : null;
 
   async function loadArchive() {
-    // 1. Has this user unlocked the archive?
+    // 1. Has this user unlocked the archive? Checked first, so "locked" and "no photos yet"
+    //    are never mixed up. RLS only returns the user's own responses.
     const [responsesResult, staffResult] = await Promise.all([
       supabase
         .from("responses")
@@ -40,6 +47,7 @@ export default function ArchiveScreen({ navigation }) {
       supabase.rpc("is_staff"),
     ]);
 
+    // Show an error instead of "locked" when the connection is missing
     if (responsesResult.error || staffResult.error) {
       setLoadError(true);
       setIsLoading(false);
@@ -57,7 +65,9 @@ export default function ArchiveScreen({ navigation }) {
       return;
     }
 
-    // 2. Get the photos with their event name
+    // 2. Get the photos with their event's name and date.
+    //    archive_photos() is a database function, because participants may not read events
+    //    they didn't attend. It never returns who uploaded a photo, only whether it's your own.
     const { data: photos, error: photosError } =
       await supabase.rpc("archive_photos");
     if (photosError) {
@@ -66,13 +76,14 @@ export default function ArchiveScreen({ navigation }) {
       return;
     }
 
-    // 3. Get temporary URLs for the files (the bucket is private)
+    // 3. The bucket is private, so files have no public address.
+    //    Supabase gives a temporary address (valid for one hour) only to users allowed to see them.
     const paths = (photos ?? []).map((p) => p.storage_path);
     const { data: urls } = paths.length
       ? await supabase.storage.from("photos").createSignedUrls(paths, 60 * 60)
       : { data: [] };
 
-    // 4. Group the photos by event
+    // 4. Group the photos by event (they're already sorted by date in the database)
     const byEvent = {};
     (photos ?? []).forEach((photo, index) => {
       const key = `${photo.event_name}|${photo.event_date}`;
@@ -91,12 +102,14 @@ export default function ArchiveScreen({ navigation }) {
     setIsLoading(false);
   }
 
+  // Reload every time the screen comes into focus, e.g. after adding a photo
   useFocusEffect(
     useCallback(() => {
       loadArchive();
     }, []),
   );
 
+  // Pull down to refresh
   async function refresh() {
     setIsRefreshing(true);
     await loadArchive();
@@ -122,6 +135,7 @@ export default function ArchiveScreen({ navigation }) {
     );
   }
 
+  // Own photos can be deleted by their owner, all photos by staff (enforced by RLS)
   async function deletePhoto(photo) {
     // 1. Delete the row first, so the archive never shows a photo without a file
     const { error: rowError } = await supabase
@@ -169,6 +183,7 @@ export default function ArchiveScreen({ navigation }) {
     );
   }
 
+  // Locked: explain how to unlock it, instead of just hiding the archive
   if (!hasAccess) {
     return (
       <View style={styles.center}>
@@ -187,6 +202,7 @@ export default function ArchiveScreen({ navigation }) {
 
   return (
     <>
+      {/* One list item per event, each with a grid of its photos */}
       <FlatList
         data={groups}
         keyExtractor={(group) => group.key}
@@ -226,27 +242,31 @@ export default function ArchiveScreen({ navigation }) {
         )}
       />
 
+      {/* Full-screen viewer */}
       <Modal
         visible={selectedIndex !== null}
         animationType="fade"
-        onRequestClose={() => setSelectedIndex(null)}
+        onRequestClose={() => setSelectedIndex(null)} // Android back button
       >
         <View style={styles.viewer}>
           {currentPhoto && (
             <>
-              {/* Swipe left and right between all photos */}
+              {/* Swipe gesture: a horizontal list that stops at exactly one photo per swipe */}
               <FlatList
                 data={allPhotos}
                 keyExtractor={(photo) => photo.id}
                 horizontal
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
+                // Open at the photo that was tapped. getItemLayout tells the list that every
+                // photo is one screen wide, so it can jump straight there.
                 initialScrollIndex={selectedIndex}
                 getItemLayout={(data, index) => ({
                   length: width,
                   offset: width * index,
                   index,
                 })}
+                // When a swipe ends, work out which photo is showing (distance scrolled / screen width)
                 onMomentumScrollEnd={(e) =>
                   setSelectedIndex(
                     Math.round(e.nativeEvent.contentOffset.x / width),
@@ -275,6 +295,7 @@ export default function ArchiveScreen({ navigation }) {
                   <Text style={styles.caption}>{currentPhoto.caption}</Text>
                 )}
                 <View style={styles.viewerButtons}>
+                  {/* Only show Delete when the user is allowed to delete */}
                   {(currentPhoto.is_mine || isStaff) && (
                     <Button
                       title="Delete"

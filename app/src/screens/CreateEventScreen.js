@@ -1,3 +1,6 @@
+// Create event (staff): name, description and date.
+// The app generates the QR code's 6-character code and works out when the event closes for feedback.
+
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -25,7 +28,7 @@ function generateCode() {
   return code;
 }
 
-// Turns a date into "YYYY-MM-DD" in the phone's local time
+// Turns a date into "YYYY-MM-DD" in the phone's local time (the format the database's date type expects)
 function toDateText(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -43,11 +46,14 @@ export default function CreateEventScreen({ navigation }) {
   async function createEvent() {
     setIsSaving(true);
 
+    // Feedback closes 72 hours after the event day ends, not 72 hours after the event was created,
+    // so events can be created weeks in advance. Uses the phone's local time (Danish time).
     const closesAt = new Date(eventDate);
     closesAt.setHours(0, 0, 0, 0); // start of the event day
     closesAt.setDate(closesAt.getDate() + 1 + 3); // end of the day + 72 hours
 
-    // Try a few times in the rare case that the code already exists
+    // The code column is unique in the database. In the rare case the random code already exists,
+    // the database rejects it, and we try again with a new code.
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data, error } = await supabase
         .from("events")
@@ -56,12 +62,13 @@ export default function CreateEventScreen({ navigation }) {
           description: description.trim() || null,
           event_date: toDateText(eventDate),
           code: generateCode(),
-          closes_at: closesAt.toISOString(),
+          closes_at: closesAt.toISOString(), // stored in UTC
         })
         .select("id")
         .single();
 
       if (!error) {
+        // replace: "back" goes to the event list, not to a filled-in form
         navigation.replace("StaffEvent", { eventId: data.id });
         return;
       }
@@ -102,6 +109,8 @@ export default function CreateEventScreen({ navigation }) {
         multiline
       />
 
+      {/* The date picker works differently on the two platforms:
+          iOS shows a small button that opens a calendar, Android opens a dialog we show and hide ourselves */}
       <Text style={styles.label}>Date</Text>
       {Platform.OS === "ios" ? (
         <DateTimePicker
@@ -146,7 +155,6 @@ export default function CreateEventScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   container: { padding: 24, gap: 8 },
   label: { fontSize: 15, fontWeight: "600", marginTop: 8 },
   input: {

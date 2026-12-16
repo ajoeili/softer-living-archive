@@ -1,3 +1,6 @@
+// Staff login with email and password.
+// Logging in replaces the phone's anonymous participant session with the staff account.
+
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -6,7 +9,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { supabase } from "../lib/supabase";
@@ -24,6 +26,7 @@ export default function StaffLoginScreen({ navigation }) {
       password,
     });
     if (error) {
+      // Tell a wrong password apart from a missing connection, so the message is actually helpful
       const wrongPassword = error.code === "invalid_credentials";
       Alert.alert(
         "Couldn't log in",
@@ -35,6 +38,8 @@ export default function StaffLoginScreen({ navigation }) {
       return;
     }
 
+    // Having an account isn't enough: the user must also be an approved row in the staff table.
+    // If not, log out again (App.js then turns the phone back into an anonymous participant).
     const { data: isStaff } = await supabase.rpc("is_staff");
     if (!isStaff) {
       Alert.alert(
@@ -44,6 +49,8 @@ export default function StaffLoginScreen({ navigation }) {
       await supabase.auth.signOut();
       return;
     }
+
+    // replace: "back" from the staff area goes to Home, not back to the login form
     navigation.replace("StaffHome");
   }
 
@@ -92,6 +99,7 @@ export default function StaffLoginScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  // flexGrow instead of flex: keeps the form centred but still scrollable when the keyboard is open
   container: { flexGrow: 1, padding: 24, gap: 16, justifyContent: "center" },
   title: { fontSize: 26, fontWeight: "700" },
   body: { fontSize: 16, color: "#444" },

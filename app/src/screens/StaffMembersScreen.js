@@ -1,3 +1,6 @@
+// Staff members: approve or decline applications, and remove staff.
+// Lets the association manage staff access in the app, without needing access to Supabase.
+
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
@@ -18,6 +21,7 @@ export default function StaffMembersScreen() {
     const { data: sessionData } = await supabase.auth.getSession();
     setMyUserId(sessionData.session.user.id);
 
+    // Staff can read all rows in the staff table (RLS)
     const { data } = await supabase
       .from("staff")
       .select("user_id, email, approved, created_at")
@@ -31,14 +35,21 @@ export default function StaffMembersScreen() {
     }, []),
   );
 
+  // Only approved staff may update or delete rows in the staff table (enforced by RLS)
   async function approve(member) {
-    await supabase
+    const { error } = await supabase
       .from("staff")
       .update({ approved: true })
       .eq("user_id", member.user_id);
+    if (error) {
+      Alert.alert("Couldn't approve", "Check your connection and try again.");
+      return;
+    }
     loadMembers();
   }
 
+  // Declining an application and removing a staff member both delete the row.
+  // The account still exists, but it no longer gives any access.
   function remove(member, title) {
     Alert.alert(title, `${member.email} will no longer have staff access.`, [
       { text: "Cancel", style: "cancel" },
@@ -46,7 +57,17 @@ export default function StaffMembersScreen() {
         text: "Remove",
         style: "destructive",
         onPress: async () => {
-          await supabase.from("staff").delete().eq("user_id", member.user_id);
+          const { error } = await supabase
+            .from("staff")
+            .delete()
+            .eq("user_id", member.user_id);
+          if (error) {
+            Alert.alert(
+              "Couldn't remove",
+              "Check your connection and try again.",
+            );
+            return;
+          }
           loadMembers();
         },
       },
@@ -88,6 +109,7 @@ export default function StaffMembersScreen() {
             {member.email}
             {member.user_id === myUserId && " (you)"}
           </Text>
+          {/* You can't remove yourself, so the last staff member can't lock everyone out */}
           {member.user_id !== myUserId && (
             <Button
               title="Remove"

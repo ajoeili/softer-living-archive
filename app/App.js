@@ -1,3 +1,7 @@
+// Entry point of the app.
+// Makes sure there is always a checked-in user before any screen is shown:
+// participants are signed in anonymously, staff log in with email later.
+
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -10,14 +14,14 @@ export default function App() {
 
   useEffect(() => {
     async function startSession() {
-      // 1. Is the user already logged in?
+      // 1. Reuse the session saved on the phone, so participants keep their history
       const { data } = await supabase.auth.getSession();
       if (data.session) {
         setSession(data.session);
         return;
       }
 
-      // 2. If not: log in anonymously
+      // 2. First time: sign in anonymously, so participants never need a name, email or password
       const { data: signInData, error: signInError } =
         await supabase.auth.signInAnonymously();
 
@@ -31,19 +35,20 @@ export default function App() {
 
     startSession();
 
-    // Keep the app in sync when someone logs in or out
+    // Keep the app in sync when a staff member logs in or out
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, newSession) => {
         setSession(newSession);
 
-        // After a staff member logs out, become an anonymous participant again
+        // After a staff member logs out, the phone becomes an anonymous participant again.
+        // setTimeout: Supabase advises against calling auth functions directly inside this listener.
         if (event === "SIGNED_OUT") {
           setTimeout(() => supabase.auth.signInAnonymously(), 0);
         }
       },
     );
 
-    // Stop listening when the app closes
+    // Clean up: stop listening when the component is removed
     return () => listener.subscription.unsubscribe();
   }, []);
 
@@ -55,6 +60,7 @@ export default function App() {
     );
   }
 
+  // Wait until there is a user, since every screen depends on it
   if (!session) {
     return (
       <View style={styles.container}>
@@ -63,6 +69,7 @@ export default function App() {
     );
   }
 
+  // KeyboardProvider makes keyboard handling work the same way on iOS and Android
   return (
     <KeyboardProvider>
       <AppNavigator />

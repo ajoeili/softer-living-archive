@@ -1,3 +1,6 @@
+// Event screen for staff: the event's QR code (also full screen during the event)
+// and the results, which update live as participants submit their surveys.
+
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
 import {
@@ -13,9 +16,12 @@ import {
 import QRCode from "react-native-qrcode-svg";
 import { supabase } from "../lib/supabase";
 
+// Results are hidden below this number, so no one can be identified at small events
 const MIN_RESPONSES = 3;
 
-// Shown full screen during the event. Keeps the screen from going to sleep while it's open.
+// Shown full screen during the event. useKeepAwake keeps the screen on while this is visible.
+// It's a separate component because hooks can't be turned on and off with an if:
+// the component only exists while the modal is open, so the screen can sleep again afterwards.
 function FullscreenQR({ event, onClose }) {
   useKeepAwake();
   const { width } = useWindowDimensions();
@@ -26,7 +32,9 @@ function FullscreenQR({ event, onClose }) {
       <Text style={styles.fullscreenBody}>
         Open the SOFTER app and tap Scan QR code
       </Text>
+      {/* The QR code is drawn from the event's code. No image is stored anywhere. */}
       <QRCode value={event.code} size={width * 0.8} />
+      {/* The code as text too, for anyone who needs to type it */}
       <Text style={styles.fullscreenCode}>{event.code}</Text>
       <Button title="Close" onPress={onClose} />
     </View>
@@ -66,6 +74,7 @@ export default function StaffEventScreen({ route, navigation }) {
           .from("questions")
           .select("id, question_text, kind")
           .order("display_order"),
+        // head: true only returns the number of rows, not the rows themselves
         supabase
           .from("responses")
           .select("id", { count: "exact", head: true })
@@ -75,7 +84,9 @@ export default function StaffEventScreen({ route, navigation }) {
           .from("check_ins")
           .select("user_id", { count: "exact", head: true })
           .eq("event_id", eventId),
-        // Only answers from completed responses to this event. No user ids are fetched.
+        // Only answers from completed responses to this event.
+        // responses!inner works like an INNER JOIN, so we can filter on the response.
+        // No user ids are fetched: staff never see who answered what.
         supabase
           .from("answers")
           .select(
@@ -87,6 +98,7 @@ export default function StaffEventScreen({ route, navigation }) {
 
     const answers = answersResult.data ?? [];
 
+    // Summarise each question: an average for ratings, a list of comments for text questions
     const questions = (questionsResult.data ?? []).map((question) => {
       const forQuestion = answers.filter((a) => a.question_id === question.id);
 
@@ -111,9 +123,12 @@ export default function StaffEventScreen({ route, navigation }) {
       questions,
     });
   }
+
   useEffect(() => {
     loadResults();
 
+    // Realtime: Supabase pushes a message every time a response to this event is updated.
+    // We listen for UPDATE, because a response only counts once completed is set to true.
     const channel = supabase
       .channel(`responses-${eventId}`)
       .on(
@@ -128,6 +143,7 @@ export default function StaffEventScreen({ route, navigation }) {
       )
       .subscribe();
 
+    // Stop listening when the screen closes
     return () => {
       supabase.removeChannel(channel);
     };
@@ -169,6 +185,8 @@ export default function StaffEventScreen({ route, navigation }) {
           : "Closed for answers"}
       </Text>
 
+      {/* accessible: the QR code and the text are read out as one element,
+          and the code is spelled out letter by letter */}
       <View
         style={styles.qrBox}
         accessible
@@ -228,7 +246,7 @@ export default function StaffEventScreen({ route, navigation }) {
       <Modal
         visible={showFullscreen}
         animationType="slide"
-        onRequestClose={() => setShowFullscreen(false)}
+        onRequestClose={() => setShowFullscreen(false)} // Android back button
       >
         <FullscreenQR event={event} onClose={() => setShowFullscreen(false)} />
       </Modal>

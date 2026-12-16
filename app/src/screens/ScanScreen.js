@@ -1,3 +1,6 @@
+// Scan screen: participants check in to an event by scanning its QR code,
+// or by typing the 6-character code if the camera isn't available.
+
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useState } from "react";
 import {
@@ -12,7 +15,8 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { supabase } from "../lib/supabase";
 
-// Lock that updates instantly (unlike state), so the scanner can't trigger several checks at once
+// The camera reports the same QR code many times per second. State updates too slowly
+// to stop that, so this plain variable works as a lock that changes instantly.
 let isLocked = false;
 
 export default function ScanScreen({ navigation }) {
@@ -33,6 +37,8 @@ export default function ScanScreen({ navigation }) {
     isLocked = true;
     setIsChecking(true);
 
+    // check_in() is a database function: it finds the event by its code and checks the user in.
+    // Participants can't read the events table directly, so the codes stay secret.
     const { data, error } = await supabase.rpc("check_in", { p_code: code });
 
     if (error) {
@@ -53,7 +59,9 @@ export default function ScanScreen({ navigation }) {
 
     const event = data[0];
 
-    // The event is closed for feedback
+    // Catch closed and answered events here, instead of after 14 questions.
+    // The lock is reset before leaving the screen, because the variable outlives the screen.
+
     if (new Date(event.closes_at) < new Date()) {
       isLocked = false;
       Alert.alert(
@@ -64,7 +72,6 @@ export default function ScanScreen({ navigation }) {
       return;
     }
 
-    // The user has already answered this event
     const { data: sessionData } = await supabase.auth.getSession();
     const { count } = await supabase
       .from("responses")
@@ -84,10 +91,11 @@ export default function ScanScreen({ navigation }) {
     }
 
     isLocked = false;
+    // replace instead of navigate: "back" from the survey goes to Home, not to the camera
     navigation.replace("Survey", { eventId: event.id, eventName: event.name });
   }
 
-  // Permission is still loading
+  // The camera permission is still being checked
   if (!permission) {
     return (
       <View style={styles.center}>
@@ -106,11 +114,13 @@ export default function ScanScreen({ navigation }) {
         <CameraView
           style={styles.camera}
           barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          // Turn scanning off while a code is being checked
           onBarcodeScanned={
             isChecking ? undefined : ({ data }) => handleCode(data)
           }
         />
       ) : (
+        // Saying no to the camera is not a dead end: the code can still be typed
         <View style={styles.permissionBox}>
           <Text style={styles.text}>
             We use the camera to scan the event's QR code. You can also type the
@@ -140,8 +150,8 @@ export default function ScanScreen({ navigation }) {
     </KeyboardAwareScrollView>
   );
 }
+
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   container: { padding: 24, gap: 16 },
   camera: { height: 300, borderRadius: 12, overflow: "hidden" },
   permissionBox: { gap: 12, paddingVertical: 24 },

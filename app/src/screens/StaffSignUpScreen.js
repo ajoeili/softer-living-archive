@@ -1,3 +1,7 @@
+// Staff sign-up: a new staff member creates an account and applies for access.
+// An approved staff member then approves the application in the app (StaffMembersScreen),
+// so the association can manage staff without needing access to Supabase.
+
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -30,6 +34,7 @@ export default function StaffSignUpScreen() {
     }
 
     // 2. Apply for staff access. user_id and approved = false are set by the database.
+    //    RLS only allows inserting your own row with approved = false, so no one can approve themselves.
     const { error: applyError } = await supabase
       .from("staff")
       .insert({ email: email.trim() });
@@ -82,6 +87,7 @@ export default function StaffSignUpScreen() {
       {isSending ? (
         <ActivityIndicator size="large" />
       ) : (
+        // Supabase requires passwords of at least 6 characters
         <Button
           title="Apply"
           onPress={apply}

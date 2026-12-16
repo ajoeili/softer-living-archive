@@ -1,3 +1,6 @@
+// Add-photo screen: after the survey, the participant can add a photo of what they made.
+// The file goes to Supabase Storage, and its path is saved in the photos table.
+
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import {
@@ -22,8 +25,10 @@ export default function AddPhotoScreen({ route, navigation }) {
   const [caption, setCaption] = useState("");
   const [showConsent, setShowConsent] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  // Remembered if the file is uploaded but saving the row fails, so a retry doesn't upload it twice
   const [uploadedPath, setUploadedPath] = useState(null);
 
+  // quality 0.5 compresses the image, so uploads are faster and take up less storage
   const pickerOptions = { mediaTypes: ["images"], quality: 0.5 };
 
   async function takePhoto() {
@@ -44,6 +49,8 @@ export default function AddPhotoScreen({ route, navigation }) {
     if (!result.canceled) setPhoto(result.assets[0]);
   }
 
+  // Files and text are stored in two separate systems: the file in Storage,
+  // and its path (the file name) in the database, so it can be found again later.
   async function uploadPhoto() {
     setShowConsent(false);
     setIsUploading(true);
@@ -51,10 +58,11 @@ export default function AddPhotoScreen({ route, navigation }) {
     try {
       let path = uploadedPath;
 
-      // 1. Upload the file to Storage (skipped if an earlier attempt already did it)
+      // 1. Upload the file first, so a row in the database never points to a missing file
       if (!path) {
         const { data: sessionData } = await supabase.auth.getSession();
         const userId = sessionData.session.user.id;
+        // Folder structure: event / user / file. The storage rules only allow uploads to your own folder.
         path = `${eventId}/${userId}/${Date.now()}.jpg`;
 
         // Read the image from the phone (works the same on iOS and Android)
@@ -69,7 +77,7 @@ export default function AddPhotoScreen({ route, navigation }) {
         setUploadedPath(path);
       }
 
-      // 2. Save the file name in the database
+      // 2. Save the path in the database. consent: true is only sent after the pop-up is confirmed.
       const { error: insertError } = await supabase.from("photos").insert({
         event_id: eventId,
         storage_path: path,
@@ -80,7 +88,6 @@ export default function AddPhotoScreen({ route, navigation }) {
 
       navigation.replace("Archive");
     } catch (error) {
-      console.log("Upload failed", error);
       Alert.alert(
         "Couldn't upload your photo",
         "Check your connection and try again.",
@@ -143,8 +150,13 @@ export default function AddPhotoScreen({ route, navigation }) {
         disabled={isUploading}
       />
 
-      {/* Consent pop-up */}
-      <Modal visible={showConsent} transparent animationType="fade">
+      {/* Consent pop-up: these are real people, so they confirm before anything is shared */}
+      <Modal
+        visible={showConsent}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowConsent(false)} // Android back button
+      >
         <View style={styles.backdrop}>
           <View style={styles.modal}>
             <Text style={styles.modalTitle}>Before you share</Text>
@@ -163,6 +175,7 @@ export default function AddPhotoScreen({ route, navigation }) {
     </KeyboardAwareScrollView>
   );
 }
+
 const styles = StyleSheet.create({
   container: { padding: 24, gap: 16 },
   title: { fontSize: 24, fontWeight: "700" },

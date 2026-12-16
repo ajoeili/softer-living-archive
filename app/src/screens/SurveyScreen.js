@@ -1,3 +1,6 @@
+// Survey screen: one question at a time, then all answers are sent together.
+// The sending is designed so it can safely be retried if the connection drops.
+
 import { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
@@ -13,9 +16,10 @@ import {
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { supabase } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { supabase } from "../lib/supabase";
 
+// The words on the five buttons. The database only stores the number 1–5.
 const SCALES = {
   extent: ["Not at all", "A little", "Somewhat", "Quite a bit", "Very much"],
   likelihood: [
@@ -31,14 +35,14 @@ export default function SurveyScreen({ route, navigation }) {
   const { eventId, eventName } = route.params;
 
   const [questions, setQuestions] = useState([]);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState({}); // e.g. { 1: { rating: 4 }, 3: { comment: "…" } }
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isScreenReaderOn, setIsScreenReaderOn] = useState(false);
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   useEffect(() => {
     navigation.setOptions({ title: eventName });
@@ -51,7 +55,7 @@ export default function SurveyScreen({ route, navigation }) {
 
       if (error) {
         setLoadError(
-          "We couldn't load the survey questions. Please try again later.",
+          "We couldn't load the survey questions. Check your connection and try again.",
         );
       } else {
         setQuestions(data);
@@ -60,6 +64,7 @@ export default function SurveyScreen({ route, navigation }) {
     }
     loadQuestions();
   }, []);
+
   // Turn off auto-advance for screen reader users, so the screen doesn't change unexpectedly
   useEffect(() => {
     AccessibilityInfo.isScreenReaderEnabled().then(setIsScreenReaderOn);
@@ -72,7 +77,7 @@ export default function SurveyScreen({ route, navigation }) {
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
+      <View style={styles.center}>
         <ActivityIndicator size="large" />
       </View>
     );
@@ -80,7 +85,7 @@ export default function SurveyScreen({ route, navigation }) {
 
   if (loadError) {
     return (
-      <View style={styles.container}>
+      <View style={styles.center}>
         <Text style={styles.body}>{loadError}</Text>
       </View>
     );
@@ -93,8 +98,9 @@ export default function SurveyScreen({ route, navigation }) {
     question.kind === "text"
       ? (answer.comment ?? "").trim() !== ""
       : answer.rating != null;
-  const canContinue = !question.required || hasAnswer;
+  const canContinue = !question.required || hasAnswer; // optional questions can be skipped
 
+  // Create a new object instead of changing the old one, so React notices the change
   function updateAnswer(changes) {
     setAnswers((previous) => ({
       ...previous,
@@ -114,11 +120,14 @@ export default function SurveyScreen({ route, navigation }) {
     setCurrentIndex(currentIndex - 1);
   }
 
+  // Supabase has no offline queue like Firebase, and a failed request might still have reached
+  // the server. So every step below is safe to repeat: retrying never creates duplicates.
+
   async function getOrCreateResponse() {
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session.user.id;
 
-    // 1. Do I already have a response for this event?
+    // 1. Do I already have a response for this event? (e.g. from an earlier, failed attempt)
     const { data: existing, error: readError } = await supabase
       .from("responses")
       .select("id, completed")
@@ -128,7 +137,7 @@ export default function SurveyScreen({ route, navigation }) {
     if (readError) throw readError;
     if (existing) return existing;
 
-    // 2. If not, create it
+    // 2. If not, create it. The database fills in user_id and sets completed = false.
     const { data: created, error: insertError } = await supabase
       .from("responses")
       .insert({ event_id: eventId })
@@ -139,14 +148,14 @@ export default function SurveyScreen({ route, navigation }) {
   }
 
   async function handleSubmit() {
-    if (isSubmitting) return;
+    if (isSubmitting) return; // no double submit on double tap
     setIsSubmitting(true);
 
     try {
       const response = await getOrCreateResponse();
 
       if (!response.completed) {
-        // 3. Add all answers in one call
+        // 3. Add all answers in one call. Skipped questions get no row at all.
         const rows = Object.entries(answers)
           .map(([questionId, a]) => ({
             response_id: response.id,
@@ -156,6 +165,7 @@ export default function SurveyScreen({ route, navigation }) {
           }))
           .filter((row) => row.rating !== null || row.comment !== null);
 
+        // upsert + ignoreDuplicates: answers already saved by an earlier attempt are skipped
         const { error: answersError } = await supabase
           .from("answers")
           .upsert(rows, {
@@ -164,7 +174,7 @@ export default function SurveyScreen({ route, navigation }) {
           });
         if (answersError) throw answersError;
 
-        // 4. Mark the response as complete
+        // 4. Mark the response as complete. Only completed responses count in the results.
         const { error: completeError } = await supabase
           .from("responses")
           .update({ completed: true })
@@ -174,7 +184,7 @@ export default function SurveyScreen({ route, navigation }) {
 
       navigation.replace("Thanks", { eventId, eventName });
     } catch (error) {
-      console.log("Submit failed", error);
+      // The answers stay in state, so the participant can simply tap Submit again
       Alert.alert(
         "Couldn't send your answers",
         "Your answers are still here. Check your connection and tap Submit again.",
@@ -184,7 +194,7 @@ export default function SurveyScreen({ route, navigation }) {
   }
 
   let nextTitle = "Next";
-  if (isLast) nextTitle = isSubmitting ? "Sending.." : "Submit";
+  if (isLast) nextTitle = isSubmitting ? "Sending…" : "Submit";
   else if (!hasAnswer) nextTitle = "Skip";
 
   return (
@@ -210,6 +220,7 @@ export default function SurveyScreen({ route, navigation }) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Shown before the first question, where people decide how honest to be */}
         {currentIndex === 0 && (
           <Text style={styles.privacy}>
             Your answers are anonymous. We never ask for your name, and SOFTER
@@ -240,6 +251,10 @@ export default function SurveyScreen({ route, navigation }) {
                   style={[styles.option, isSelected && styles.optionSelected]}
                   onPress={() => {
                     updateAnswer({ rating: value });
+
+                    // Auto-advance after a short pause, so the choice is visible first.
+                    // indexAtTap: only move on if we're still on the same question
+                    // (protects against double taps and pressing Back in the meantime).
                     if (!isLast && !isScreenReaderOn) {
                       const indexAtTap = currentIndex;
                       setTimeout(() => {
@@ -267,7 +282,7 @@ export default function SurveyScreen({ route, navigation }) {
         )}
       </ScrollView>
 
-      {/* Navigation */}
+      {/* Navigation, with room for the phone's home indicator / navigation bar */}
       <View style={[styles.buttons, { paddingBottom: insets.bottom + 8 }]}>
         <View style={styles.button}>
           {currentIndex > 0 && <Button title="Back" onPress={goBack} />}

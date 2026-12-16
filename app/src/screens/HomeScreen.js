@@ -1,3 +1,6 @@
+// Home screen for participants: the events you have checked in to, with a status for each.
+// Also the starting point for scanning a QR code, the photo archive and staff login.
+
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
@@ -19,10 +22,12 @@ export default function HomeScreen({ navigation }) {
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session.user.id;
 
+    // Filter on our own user id: staff are allowed to read everyone's rows (RLS),
+    // but this list should only show the events this phone has checked in to
     const [checkInsResult, responsesResult] = await Promise.all([
       supabase
         .from("check_ins")
-        .select("checked_in_at, events(id, name, event_date, closes_at)")
+        .select("checked_in_at, events(id, name, event_date, closes_at)") // events(...) joins the event via the foreign key
         .eq("user_id", userId)
         .order("checked_in_at", { ascending: false }),
       supabase
@@ -39,6 +44,7 @@ export default function HomeScreen({ navigation }) {
     }
     setLoadError(false);
 
+    // Give each event a status: answered, still open, or closed for feedback
     const answeredIds = (responsesResult.data ?? []).map((r) => r.event_id);
 
     const list = (checkInsResult.data ?? []).map((checkIn) => {
@@ -53,18 +59,21 @@ export default function HomeScreen({ navigation }) {
     setIsLoading(false);
   }
 
+  // Reload every time the screen comes into focus, e.g. after answering a survey
   useFocusEffect(
     useCallback(() => {
       loadEvents();
     }, []),
   );
 
+  // Logged-in staff go straight to the staff area, everyone else to the login
   async function openStaff() {
     const { data: isStaff } = await supabase.rpc("is_staff");
     navigation.navigate(isStaff ? "StaffHome" : "StaffLogin");
   }
 
   function renderEvent({ item }) {
+    // Only open, unanswered events can be tapped
     const canAnswer = item.status === "open";
     return (
       <Pressable
@@ -80,7 +89,7 @@ export default function HomeScreen({ navigation }) {
         }
       >
         <Text style={styles.eventName}>{item.name}</Text>
-        <Text>{new Date(item.event_date).toLocaleString()}</Text>
+        <Text>{new Date(item.event_date).toLocaleDateString()}</Text>
         <Text style={styles.status}>
           {item.status === "answered" && "Answered ✓"}
           {item.status === "open" && "Answer survey →"}
@@ -107,6 +116,7 @@ export default function HomeScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         renderItem={renderEvent}
         contentContainerStyle={styles.list}
+        // Shown when the list is empty: nothing while loading, an error, or a first-time message
         ListEmptyComponent={
           isLoading ? null : loadError ? (
             <View style={styles.errorBox}>
