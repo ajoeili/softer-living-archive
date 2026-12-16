@@ -56,6 +56,10 @@ export default function StaffHomeScreen({ navigation }) {
         title="Create event"
         onPress={() => navigation.navigate("CreateEvent")}
       />
+      <Button
+        title="Photo archive"
+        onPress={() => navigation.navigate("Archive")}
+      />
 
       <FlatList
         data={events}

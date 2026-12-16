@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { supabase } from "./src/lib/supabase";
 import AppNavigator from "./src/navigation/AppNavigator";
 
@@ -62,7 +63,11 @@ export default function App() {
     );
   }
 
-  return <AppNavigator />;
+  return (
+    <KeyboardProvider>
+      <AppNavigator />
+    </KeyboardProvider>
+  );
 }
 
 const styles = StyleSheet.create({

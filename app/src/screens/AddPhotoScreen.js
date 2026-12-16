@@ -6,14 +6,14 @@ import {
   Button,
   Image,
   Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { supabase } from "../lib/supabase";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { File } from "expo-file-system";
+import { supabase } from "../lib/supabase";
 
 export default function AddPhotoScreen({ route, navigation }) {
   const { eventId } = route.params;
@@ -90,9 +90,10 @@ export default function AddPhotoScreen({ route, navigation }) {
   }
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
       <Text style={styles.title}>Add your mark to the archive</Text>
       <Text style={styles.body}>
@@ -159,7 +160,7 @@ export default function AddPhotoScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 const styles = StyleSheet.create({

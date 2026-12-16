@@ -4,14 +4,12 @@ import {
   ActivityIndicator,
   Alert,
   Button,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { supabase } from "../lib/supabase";
 
 // Lock that updates instantly (unlike state), so the scanner can't trigger several checks at once
@@ -99,52 +97,47 @@ export default function ScanScreen({ navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+    <KeyboardAwareScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-      >
-        {permission.granted ? (
-          <CameraView
-            style={styles.camera}
-            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onBarcodeScanned={
-              isChecking ? undefined : ({ data }) => handleCode(data)
-            }
-          />
-        ) : (
-          <View style={styles.permissionBox}>
-            <Text style={styles.text}>
-              We use the camera to scan the event's QR code. You can also type
-              the code below.
-            </Text>
-            <Button title="Allow camera" onPress={requestPermission} />
-          </View>
-        )}
+      {permission.granted ? (
+        <CameraView
+          style={styles.camera}
+          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          onBarcodeScanned={
+            isChecking ? undefined : ({ data }) => handleCode(data)
+          }
+        />
+      ) : (
+        <View style={styles.permissionBox}>
+          <Text style={styles.text}>
+            We use the camera to scan the event's QR code. You can also type the
+            code below.
+          </Text>
+          <Button title="Allow camera" onPress={requestPermission} />
+        </View>
+      )}
 
-        <Text style={styles.text}>Or enter the code:</Text>
-        <TextInput
-          style={styles.input}
-          value={manualCode}
-          onChangeText={setManualCode}
-          placeholder="e.g. K7P2QX"
-          accessibilityLabel="Event code"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          returnKeyType="go"
-          onSubmitEditing={() => manualCode.trim() && handleCode(manualCode)}
-        />
-        <Button
-          title={isChecking ? "Checking…" : "Check in"}
-          onPress={() => handleCode(manualCode)}
-          disabled={isChecking || manualCode.trim() === ""}
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Text style={styles.text}>Or enter the code:</Text>
+      <TextInput
+        style={styles.input}
+        value={manualCode}
+        onChangeText={setManualCode}
+        placeholder="e.g. K7P2QX"
+        accessibilityLabel="Event code"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        returnKeyType="go"
+        onSubmitEditing={() => manualCode.trim() && handleCode(manualCode)}
+      />
+      <Button
+        title={isChecking ? "Checking…" : "Check in"}
+        onPress={() => handleCode(manualCode)}
+        disabled={isChecking || manualCode.trim() === ""}
+      />
+    </KeyboardAwareScrollView>
   );
 }
 const styles = StyleSheet.create({

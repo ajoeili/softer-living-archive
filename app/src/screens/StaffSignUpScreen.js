@@ -3,12 +3,11 @@ import {
   ActivityIndicator,
   Alert,
   Button,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { supabase } from "../lib/supabase";
 
 export default function StaffSignUpScreen() {
@@ -49,10 +48,10 @@ export default function StaffSignUpScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+    <KeyboardAwareScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
       <Text style={styles.title}>Apply for staff access</Text>
       <Text style={styles.body}>
@@ -89,12 +88,12 @@ export default function StaffSignUpScreen() {
           disabled={!email || password.length < 6}
         />
       )}
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 16, justifyContent: "center" },
+  container: { flexGrow: 1, padding: 24, gap: 16, justifyContent: "center" },
   title: { fontSize: 26, fontWeight: "700" },
   body: { fontSize: 16, color: "#444" },
   input: {

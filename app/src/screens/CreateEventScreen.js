@@ -3,17 +3,16 @@ import {
   ActivityIndicator,
   Alert,
   Button,
-  KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { supabase } from "../lib/supabase";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { supabase } from "../lib/supabase";
 
 // No 0/O or 1/I, so the code is easy to read and type
 const CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -77,77 +76,72 @@ export default function CreateEventScreen({ navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+    <KeyboardAwareScrollView
+      contentContainerStyle={[
+        styles.container,
+        { paddingBottom: insets.bottom + 24 },
+      ]}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={24}
     >
-      <ScrollView
-        contentContainerStyle={[
-          styles.container,
-          { paddingBottom: insets.bottom + 24 },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.label}>Event name</Text>
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. Intro to soldering"
-          accessibilityLabel="Event name"
-        />
+      <Text style={styles.label}>Event name</Text>
+      <TextInput
+        style={styles.input}
+        value={name}
+        onChangeText={setName}
+        placeholder="e.g. Intro to soldering"
+        accessibilityLabel="Event name"
+      />
 
-        <Text style={styles.label}>Description (optional)</Text>
-        <TextInput
-          style={[styles.input, styles.multiline]}
-          value={description}
-          onChangeText={setDescription}
-          accessibilityLabel="Description, optional"
-          multiline
-        />
+      <Text style={styles.label}>Description (optional)</Text>
+      <TextInput
+        style={[styles.input, styles.multiline]}
+        value={description}
+        onChangeText={setDescription}
+        accessibilityLabel="Description, optional"
+        multiline
+      />
 
-        <Text style={styles.label}>Date</Text>
-        {Platform.OS === "ios" ? (
-          <DateTimePicker
-            value={eventDate}
-            mode="date"
-            display="compact"
-            onValueChange={(event, selected) => setEventDate(selected)}
-            style={styles.datePicker}
+      <Text style={styles.label}>Date</Text>
+      {Platform.OS === "ios" ? (
+        <DateTimePicker
+          value={eventDate}
+          mode="date"
+          display="compact"
+          onValueChange={(event, selected) => setEventDate(selected)}
+          style={styles.datePicker}
+        />
+      ) : (
+        <>
+          <Button
+            title={eventDate.toLocaleDateString()}
+            onPress={() => setShowPicker(true)}
           />
-        ) : (
-          <>
-            <Button
-              title={eventDate.toLocaleDateString()}
-              onPress={() => setShowPicker(true)}
-            />
-            {showPicker && (
-              <DateTimePicker
-                value={eventDate}
-                mode="date"
-                onValueChange={(event, selected) => {
-                  setShowPicker(false);
-                  setEventDate(selected);
-                }}
-                onDismiss={() => setShowPicker(false)}
-              />
-            )}
-          </>
-        )}
-        <View style={styles.submit}>
-          {isSaving ? (
-            <ActivityIndicator size="large" />
-          ) : (
-            <Button
-              title="Create event"
-              onPress={createEvent}
-              disabled={!name.trim()}
+          {showPicker && (
+            <DateTimePicker
+              value={eventDate}
+              mode="date"
+              onValueChange={(event, selected) => {
+                setShowPicker(false);
+                setEventDate(selected);
+              }}
+              onDismiss={() => setShowPicker(false)}
             />
           )}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </>
+      )}
+      <View style={styles.submit}>
+        {isSaving ? (
+          <ActivityIndicator size="large" />
+        ) : (
+          <Button
+            title="Create event"
+            onPress={createEvent}
+            disabled={!name.trim()}
+          />
+        )}
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
 

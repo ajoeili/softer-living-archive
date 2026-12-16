@@ -4,8 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Button,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +11,8 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { supabase } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -36,6 +36,7 @@ export default function SurveyScreen({ route, navigation }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isScreenReaderOn, setIsScreenReaderOn] = useState(false);
 
@@ -189,8 +190,8 @@ export default function SurveyScreen({ route, navigation }) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       {/* Progress */}
       <Text style={styles.progressText}>
